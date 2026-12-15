@@ -25,18 +25,39 @@ function desembrulhar({ data }) {
   return data.result
 }
 
+/** Traduz falhas de HTTP em algo acionável, em vez de 'algo deu errado'. */
+function tratarFalha(erro) {
+  const status = erro?.response?.status
+  if (status === 404) {
+    const e = new Error('ENDPOINT_INEXISTENTE')
+    e.codigo = 'ENDPOINT_INEXISTENTE'
+    throw e
+  }
+  if (status >= 500) {
+    const e = new Error('FALHA_NO_SERVIDOR')
+    e.codigo = 'FALHA_NO_SERVIDOR'
+    throw e
+  }
+  if (!erro?.response) {
+    const e = new Error('SEM_CONEXAO')
+    e.codigo = 'SEM_CONEXAO'
+    throw e
+  }
+  throw erro
+}
+
 // ── biblioteca de vídeo ───────────────────────────────────────────────
 
 export async function verificarBiblioteca() {
   return axios
     .get(`${SERVICES_CONTEXT}/gestao/biblioteca`, { params: { idGestor: gestor() } })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 export async function criarBiblioteca() {
   return axios
     .post(`${SERVICES_CONTEXT}/gestao/biblioteca`, { idGestor: gestor() })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 // ── cursos ────────────────────────────────────────────────────────────
@@ -44,38 +65,52 @@ export async function criarBiblioteca() {
 export async function listarCursos() {
   return axios
     .get(`${SERVICES_CONTEXT}/gestao/curso`, { params: { idGestor: gestor() } })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 export async function carregarCurso(idCurso) {
   return axios
     .get(`${SERVICES_CONTEXT}/gestao/curso`, { params: { idGestor: gestor(), idCurso } })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 export async function criarCurso(nome, sobre) {
   return axios
     .post(`${SERVICES_CONTEXT}/gestao/curso`, { idGestor: gestor(), nome, sobre })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
+}
+
+/**
+ * Cria uma cópia completa do curso: módulos, aulas, anexos e provas.
+ *
+ * Os vídeos não são reenviados — a cópia aponta para os mesmos arquivos na
+ * Bunny. Por isso a chamada é rápida mesmo num curso grande.
+ */
+export async function duplicarCurso(idCurso, nome, { manterDatasDeLiberacao = false } = {}) {
+  return axios
+    .post(`${SERVICES_CONTEXT}/gestao/duplicar-curso`, {
+      idGestor: gestor(), idCurso, nome, manterDatasDeLiberacao,
+    })
+    .then(desembrulhar, tratarFalha)
 }
 
 export async function editarCurso(idCurso, campos) {
   return axios
     .put(`${SERVICES_CONTEXT}/gestao/curso`, { idGestor: gestor(), idCurso, ...campos })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 /** status: 'rascunho' | 'publicado' */
 export async function alterarStatusDoCurso(idCurso, status) {
   return axios
     .put(`${SERVICES_CONTEXT}/gestao/curso`, { idGestor: gestor(), idCurso, status })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 export async function inativarCurso(idCurso) {
   return axios
     .delete(`${SERVICES_CONTEXT}/gestao/curso`, { params: { idGestor: gestor(), idCurso } })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 // ── módulos ───────────────────────────────────────────────────────────
@@ -83,32 +118,32 @@ export async function inativarCurso(idCurso) {
 export async function criarModulo(idCurso, nome) {
   return axios
     .post(`${SERVICES_CONTEXT}/gestao/modulo`, { idGestor: gestor(), idCurso, nome })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 export async function editarModulo(idModulo, campos) {
   return axios
     .put(`${SERVICES_CONTEXT}/gestao/modulo`, { idGestor: gestor(), idModulo, ...campos })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 export async function reordenarModulos(idCurso, ordem) {
   return axios
     .put(`${SERVICES_CONTEXT}/gestao/modulo`, { idGestor: gestor(), idCurso, ordem })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 export async function excluirModulo(idModulo) {
   return axios
     .delete(`${SERVICES_CONTEXT}/gestao/modulo`, { params: { idGestor: gestor(), idModulo } })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 /** Dados do módulo com as aulas dele. */
 export async function carregarModulo(idModulo) {
   return axios
     .get(`${SERVICES_CONTEXT}/gestao/modulo`, { params: { idGestor: gestor(), idModulo } })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 // ── provas ────────────────────────────────────────────────────────────
@@ -116,55 +151,55 @@ export async function carregarModulo(idModulo) {
 export async function carregarProva(idModulo) {
   return axios
     .get(`${SERVICES_CONTEXT}/gestao/prova`, { params: { idGestor: gestor(), idModulo } })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 export async function criarProva(idModulo, titulo) {
   return axios
     .post(`${SERVICES_CONTEXT}/gestao/prova`, { idGestor: gestor(), idModulo, titulo })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 export async function editarProva(idProva, campos) {
   return axios
     .put(`${SERVICES_CONTEXT}/gestao/prova`, { idGestor: gestor(), idProva, ...campos })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 export async function criarQuestao(idProva, enunciado) {
   return axios
     .post(`${SERVICES_CONTEXT}/gestao/prova`, { idGestor: gestor(), idProva, enunciado })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 export async function editarQuestao(idQuestao, campos) {
   return axios
     .put(`${SERVICES_CONTEXT}/gestao/prova`, { idGestor: gestor(), idQuestao, ...campos })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 export async function excluirQuestao(idQuestao) {
   return axios
     .delete(`${SERVICES_CONTEXT}/gestao/prova`, { params: { idGestor: gestor(), idQuestao } })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 export async function criarAlternativa(idQuestao, texto) {
   return axios
     .post(`${SERVICES_CONTEXT}/gestao/prova`, { idGestor: gestor(), idQuestao, texto })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 export async function editarAlternativa(idAlternativa, campos) {
   return axios
     .put(`${SERVICES_CONTEXT}/gestao/prova`, { idGestor: gestor(), idAlternativa, ...campos })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 export async function excluirAlternativa(idAlternativa) {
   return axios
     .delete(`${SERVICES_CONTEXT}/gestao/prova`, { params: { idGestor: gestor(), idAlternativa } })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 // ── aulas ─────────────────────────────────────────────────────────────
@@ -173,46 +208,46 @@ export async function excluirAlternativa(idAlternativa) {
 export async function criarAula(idModulo, nome) {
   return axios
     .post(`${SERVICES_CONTEXT}/gestao/aula`, { idGestor: gestor(), idModulo, nome })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 export async function editarAula(idAula, nome) {
   return axios
     .put(`${SERVICES_CONTEXT}/gestao/aula`, { idGestor: gestor(), idAula, nome })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 export async function reordenarAulas(idModulo, ordem) {
   return axios
     .put(`${SERVICES_CONTEXT}/gestao/aula`, { idGestor: gestor(), idModulo, ordem })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 export async function excluirAula(idAula) {
   return axios
     .delete(`${SERVICES_CONTEXT}/gestao/aula`, { params: { idGestor: gestor(), idAula } })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 /** Dados completos da aula, para a tela de edição. */
 export async function carregarAula(idAula) {
   return axios
     .get(`${SERVICES_CONTEXT}/gestao/aula`, { params: { idGestor: gestor(), idAula, detalhe: 1 } })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 /** Cria um vídeo novo para a aula e devolve a assinatura de envio. */
 export async function trocarVideoDaAula(idAula) {
   return axios
     .post(`${SERVICES_CONTEXT}/gestao/aula`, { idGestor: gestor(), idAula })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 /** Situação do processamento do vídeo na Bunny. */
 export async function statusDaAula(idAula) {
   return axios
     .get(`${SERVICES_CONTEXT}/gestao/aula`, { params: { idGestor: gestor(), idAula } })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 // ── anexos ────────────────────────────────────────────────────────────
@@ -220,20 +255,20 @@ export async function statusDaAula(idAula) {
 export async function listarAnexos(idAula) {
   return axios
     .get(`${SERVICES_CONTEXT}/gestao/anexo`, { params: { idGestor: gestor(), idAula } })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 /** Grava o registro e devolve a URL assinada para enviar o arquivo ao S3. */
 export async function prepararAnexo(idAula, nome, extensao, descricao) {
   return axios
     .post(`${SERVICES_CONTEXT}/gestao/anexo`, { idGestor: gestor(), idAula, nome, extensao, descricao })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 export async function excluirAnexo(idAnexo) {
   return axios
     .delete(`${SERVICES_CONTEXT}/gestao/anexo`, { params: { idGestor: gestor(), idAnexo } })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 // ── consumo ───────────────────────────────────────────────────────────
@@ -241,7 +276,7 @@ export async function excluirAnexo(idAnexo) {
 export async function consumoDoMes() {
   return axios
     .get(`${SERVICES_CONTEXT}/gestao/consumo`, { params: { idGestor: gestor() } })
-    .then(desembrulhar)
+    .then(desembrulhar, tratarFalha)
 }
 
 // ── mensagens ─────────────────────────────────────────────────────────
@@ -267,6 +302,10 @@ const MENSAGENS = {
   PROVA_SEM_QUESTAO_VALIDA: 'Marque a resposta certa em pelo menos uma questão antes de publicar.',
   EXTENSAO_NAO_PERMITIDA: 'Formato não aceito. Use PDF, Word, Excel, PowerPoint, ZIP, JPG ou PNG.',
   ANEXO_NAO_ENCONTRADO: 'Anexo não encontrado.',
+  LIMITE_DE_CURSOS: 'Seu plano já está com todos os cursos em uso. Fale com o suporte para aumentar o limite.',
+  ENDPOINT_INEXISTENTE: 'Recurso não encontrado no servidor. O deploy do backend pode estar desatualizado.',
+  FALHA_NO_SERVIDOR: 'O servidor não conseguiu responder. Verifique os logs da função.',
+  SEM_CONEXAO: 'Sem conexão com o servidor.',
   ERRO_INTERNO: 'Algo deu errado. Tente novamente.',
 }
 
